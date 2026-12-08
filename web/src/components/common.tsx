@@ -1,6 +1,6 @@
 "use client";
 
-import { RefreshCw, Star } from "lucide-react";
+import { ImageOff, RefreshCw, Star } from "lucide-react";
 import { useState } from "react";
 import { toast } from "sonner";
 import {
@@ -17,6 +17,8 @@ import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/admin-api";
 import { formatNumber } from "@/lib/format";
+import { bundledThumbnail, displayThumbnail, type Haircut } from "@/lib/model";
+import { cn } from "@/lib/utils";
 
 export function BackfillButton({ label = "Recalculate stats" }: { label?: string }) {
   const [busy, setBusy] = useState(false);
@@ -137,6 +139,46 @@ export const FACE_SHAPE_INK: Record<string, string> = {
   HEART: "bg-face-heart",
   DIAMOND: "bg-face-diamond",
 };
+
+/**
+ * A haircut's picture in the app's lit well. Tries the uploaded thumbnail, then the dashboard's copy
+ * of the app drawable (so built-in styles still show while Storage is down), then a placeholder.
+ */
+export function HaircutThumb({
+  haircut,
+  className,
+  imageClassName = "size-[88%]",
+}: {
+  haircut: Pick<Haircut, "thumbnailUrl" | "imageUrl">;
+  className?: string;
+  imageClassName?: string;
+}) {
+  const sources = [displayThumbnail(haircut), bundledThumbnail(haircut.imageUrl)].filter(
+    (src, i, all): src is string => Boolean(src) && all.indexOf(src) === i,
+  );
+  const [failed, setFailed] = useState<string[]>([]);
+  const src = sources.find((s) => !failed.includes(s));
+  return (
+    <div
+      className={cn("thumb-well flex items-center justify-center overflow-hidden rounded-md text-muted-foreground", className)}
+      title={src ? undefined : "No picture for this style yet"}
+    >
+      {src ? (
+        // eslint-disable-next-line @next/next/no-img-element
+        <img
+          key={src}
+          src={src}
+          alt=""
+          className={cn("object-contain", imageClassName)}
+          loading="lazy"
+          onError={() => setFailed((f) => [...f, src])}
+        />
+      ) : (
+        <ImageOff className="size-5" aria-hidden />
+      )}
+    </div>
+  );
+}
 
 export function FaceShapeTag({ shape, label, className = "text-xs" }: { shape: string; label: string; className?: string }) {
   return (

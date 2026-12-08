@@ -101,9 +101,20 @@ export function isUpgraded(h: Haircut): boolean {
   return typeof h.isActive === "boolean" && typeof h.sortOrder === "number" && typeof h.arType === "string";
 }
 
+/**
+ * The dashboard's copy of an app drawable (android.resource://…/drawable/thumb_x → /thumbs/thumb_x.webp).
+ * public/thumbs holds every thumb_*.png from the app's res/drawable, converted to small webp files, so
+ * built-in styles show their picture without any Storage upload.
+ */
+export function bundledThumbnail(imageUrl: string | null | undefined): string | null {
+  const match = imageUrl?.match(/\/drawable\/(thumb_[a-z0-9_]+)$/);
+  return match ? `/thumbs/${match[1]}.webp` : null;
+}
+
 export function displayThumbnail(h: Pick<Haircut, "thumbnailUrl" | "imageUrl">): string | null {
   if (h.thumbnailUrl) return h.thumbnailUrl;
-  return h.imageUrl?.startsWith("http") ? h.imageUrl : null;
+  if (h.imageUrl?.startsWith("http")) return h.imageUrl;
+  return bundledThumbnail(h.imageUrl);
 }
 
 export type UserProfile = {

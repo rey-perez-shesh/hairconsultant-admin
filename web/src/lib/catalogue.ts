@@ -171,41 +171,6 @@ export async function upgradeLegacyHaircuts(haircuts: Haircut[]): Promise<number
   return legacy.length;
 }
 
-/**
- * Copies the app's bundled thumbnails (res/drawable/thumb_*.png, picked by the admin) to Storage
- * so the dashboard can show them. imageUrl stays the android.resource:// drawable, which the app
- * still needs for offline display and its 2D try-on overlay.
- */
-export async function importBundledThumbnails(
-  haircuts: Haircut[],
-  files: File[],
-  onProgress: (done: number, total: number) => void,
-): Promise<{ imported: number; unmatched: string[] }> {
-  const uid = auth.currentUser!.uid;
-  const byName = new Map(files.map((f) => [f.name.replace(/\.[^.]+$/, ""), f]));
-  const targets = haircuts
-    .map((h) => ({ h, file: byName.get(h.imageUrl?.split("/drawable/")[1] ?? "") }))
-    .filter((t): t is { h: Haircut; file: File } => Boolean(t.file) && !t.h.thumbnailUrl);
-
-  let done = 0;
-  for (const { h, file } of targets) {
-    const ext = THUMB_TYPES[file.type] ?? "png";
-    const path = `haircuts/${h.id}/thumb-${Date.now()}.${ext}`;
-    const fileRef = ref(storage, path);
-    await uploadBytes(fileRef, file, { contentType: file.type || "image/png" });
-    const batch = writeBatch(db);
-    batch.set(
-      doc(db, "haircuts", h.id),
-      stripUndefined({ ...h, thumbnailUrl: await getDownloadURL(fileRef), thumbnailPath: path, updatedBy: uid }),
-    );
-    auditInBatch(batch, "haircut.importThumbnail", { haircutId: h.id, name: h.name });
-    await batch.commit();
-    onProgress(++done, targets.length);
-  }
-  const used = new Set(haircuts.map((h) => h.imageUrl?.split("/drawable/")[1]));
-  return { imported: done, unmatched: [...byName.keys()].filter((name) => !used.has(name)) };
-}
-
 function stripUndefined<T extends object>(value: T): T {
   return Object.fromEntries(Object.entries(value).filter(([k, v]) => k !== "id" && v !== undefined)) as T;
 }

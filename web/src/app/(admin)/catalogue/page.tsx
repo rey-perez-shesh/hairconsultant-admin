@@ -1,12 +1,12 @@
 "use client";
 
-import { Box, ImageOff, Pencil, Plus, Search, Sparkles, Upload, Wand2 } from "lucide-react";
+import { Box, LayoutGrid, List, Pencil, Plus, Search, Sparkles, Wand2 } from "lucide-react";
 import Link from "next/link";
-import { useMemo, useRef, useState } from "react";
+import { useMemo, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/admin-shell";
 import { filterOptions, OptionSelect } from "@/components/filter-select";
-import { FaceShapeTag } from "@/components/common";
+import { FaceShapeTag, HaircutThumb } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -15,12 +15,11 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { Switch } from "@/components/ui/switch";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { errorMessage } from "@/lib/admin-api";
-import { importBundledThumbnails, setHaircutActive, upgradeLegacyHaircuts } from "@/lib/catalogue";
+import { setHaircutActive, upgradeLegacyHaircuts } from "@/lib/catalogue";
 import { useHaircuts } from "@/lib/hooks";
 import {
   AR_TYPE_LABELS,
   AR_TYPES,
-  displayThumbnail,
   GENDER_STYLES,
   HAIR_LENGTHS,
   HAIR_TEXTURES,
@@ -28,22 +27,38 @@ import {
   label,
   type Haircut,
 } from "@/lib/model";
+import { cn } from "@/lib/utils";
 
-function Thumb({ haircut }: { haircut: Haircut }) {
-  const src = displayThumbnail(haircut);
-  return src ? (
-    // eslint-disable-next-line @next/next/no-img-element
-    <img src={src} alt="" className="size-12 rounded-lg bg-muted object-contain" loading="lazy" />
-  ) : (
-    <div className="flex size-12 items-center justify-center rounded-lg bg-muted text-muted-foreground" title="No thumbnail in Storage yet">
-      <ImageOff className="size-4" />
-    </div>
+type View = "lookbook" | "table";
+const VIEW_KEY = "catalogue-view";
+const viewListeners = new Set<() => void>();
+
+function subscribeView(onChange: () => void) {
+  viewListeners.add(onChange);
+  window.addEventListener("storage", onChange);
+  return () => {
+    viewListeners.delete(onChange);
+    window.removeEventListener("storage", onChange);
+  };
+}
+
+/** Lookbook or table, remembered in this browser. */
+function useCatalogueView(): [View, (view: View) => void] {
+  const view = useSyncExternalStore<View>(
+    subscribeView,
+    () => (localStorage.getItem(VIEW_KEY) === "table" ? "table" : "lookbook"),
+    () => "lookbook",
   );
+  const setView = (next: View) => {
+    localStorage.setItem(VIEW_KEY, next);
+    viewListeners.forEach((listener) => listener());
+  };
+  return [view, setView];
 }
 
 function ArBadge({ haircut }: { haircut: Haircut }) {
   const type = haircut.arType ?? "AUTO";
-  if (type === "NONE") return <Badge variant="outline">No try-on</Badge>;
+  if (type === "NONE") return <Badge variant="outline" className="bg-card">No try-on</Badge>;
   if (type === "AUTO") return <Badge variant="secondary">App default</Badge>;
   return (
     <Badge>
@@ -54,41 +69,22 @@ function ArBadge({ haircut }: { haircut: Haircut }) {
   );
 }
 
-/** Shown until every legacy document is upgraded and thumbnails are imported. */
+/** Shown until every legacy document has the fields the dashboard edits. */
 function SetupCard({ haircuts }: { haircuts: Haircut[] }) {
   const legacyCount = haircuts.filter((h) => !isUpgraded(h)).length;
-  const missingThumbs = haircuts.filter((h) => !h.thumbnailUrl && h.imageUrl?.includes("/drawable/")).length;
-  const [busy, setBusy] = useState<string | null>(null);
-  const fileInput = useRef<HTMLInputElement>(null);
+  const [busy, setBusy] = useState(false);
 
-  if (legacyCount === 0 && missingThumbs === 0) return null;
+  if (legacyCount === 0) return null;
 
   const upgrade = async () => {
-    setBusy("Upgrading…");
+    setBusy(true);
     try {
       const count = await upgradeLegacyHaircuts(haircuts);
       toast.success(`Upgraded ${count} styles.`);
     } catch (error) {
       toast.error(errorMessage(error));
     } finally {
-      setBusy(null);
-    }
-  };
-
-  const importThumbs = async (files: FileList | null) => {
-    if (!files?.length) return;
-    try {
-      const result = await importBundledThumbnails(haircuts, [...files], (done, total) =>
-        setBusy(`Uploading ${done}/${total}…`),
-      );
-      toast.success(`Imported ${result.imported} thumbnails.`, {
-        description: result.unmatched.length ? `Not used by any style: ${result.unmatched.join(", ")}` : undefined,
-      });
-    } catch (error) {
-      toast.error(errorMessage(error));
-    } finally {
-      setBusy(null);
-      if (fileInput.current) fileInput.current.value = "";
+      setBusy(false);
     }
   };
 
@@ -97,50 +93,108 @@ function SetupCard({ haircuts }: { haircuts: Haircut[] }) {
       <CardHeader>
         <CardTitle>Finish catalogue setup</CardTitle>
         <CardDescription>
-          The app used to copy its built-in catalogue into Firestore. These one-time steps make those styles fully
+          The app used to copy its built-in catalogue into Firestore. This one-time step makes those styles fully
           editable here.
         </CardDescription>
       </CardHeader>
-      <CardContent className="space-y-4 text-sm">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p>
-            <span className="font-medium">1. Upgrade {legacyCount} styles</span>{" "}
-            <span className="text-muted-foreground">— adds visibility, order and try-on settings.</span>
-          </p>
-          <Button onClick={upgrade} disabled={legacyCount === 0 || busy !== null}>
-            <Wand2 /> {legacyCount === 0 ? "Done" : "Upgrade"}
-          </Button>
-        </div>
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <p>
-            <span className="font-medium">2. Import {missingThumbs} bundled thumbnails</span>{" "}
-            <span className="text-muted-foreground">
-              — select every <code>thumb_*.png</code> in <code>HairConsultant/app/src/main/res/drawable</code>.
-            </span>
-          </p>
-          <input
-            ref={fileInput}
-            type="file"
-            accept="image/png,image/jpeg,image/webp"
-            multiple
-            hidden
-            onChange={(e) => importThumbs(e.target.files)}
-          />
-          <Button
-            variant="outline"
-            onClick={() => fileInput.current?.click()}
-            disabled={legacyCount > 0 || missingThumbs === 0 || busy !== null}
-          >
-            <Upload /> {busy ?? "Choose files"}
-          </Button>
-        </div>
+      <CardContent className="flex flex-wrap items-center justify-between gap-3 text-sm">
+        <p>
+          <span className="font-semibold">Upgrade {legacyCount} styles</span>{" "}
+          <span className="text-muted-foreground">— adds visibility, order and try-on settings.</span>
+        </p>
+        <Button onClick={upgrade} disabled={busy}>
+          <Wand2 /> {busy ? "Upgrading…" : "Upgrade"}
+        </Button>
       </CardContent>
     </Card>
   );
 }
 
+const editHref = (h: Haircut) => `/catalogue/edit?id=${encodeURIComponent(h.id)}`;
+
+/** One style as a lookbook card: its picture in the lit well, what it is, who it suits, and its switch. */
+function StyleCard({ haircut: h, onToggle }: { haircut: Haircut; onToggle: (h: Haircut, active: boolean) => void }) {
+  const hidden = h.isActive === false;
+  return (
+    <li className="flex flex-col overflow-hidden rounded-lg border bg-card shadow-(--card-shadow)">
+      <div className="relative">
+        <HaircutThumb
+          haircut={h}
+          className={cn("aspect-4/3 w-full rounded-none", hidden && "[&_img]:opacity-45 [&_img]:grayscale")}
+          imageClassName="h-[84%] w-[72%]"
+        />
+        <div className="absolute top-2.5 right-2.5">
+          <ArBadge haircut={h} />
+        </div>
+        {hidden && (
+          <Badge variant="attention" className="absolute top-2.5 left-2.5">
+            Hidden
+          </Badge>
+        )}
+      </div>
+      <div className="flex flex-1 flex-col gap-1 px-4 py-3.5">
+        <Link href={editHref(h)} className="text-[1.0625rem] leading-snug font-semibold hover:underline">
+          {h.name}
+        </Link>
+        <p className="text-[0.8125rem] text-muted-foreground">
+          {label(h.length)} · {label(h.texture)} · {label(h.genderStyle)}
+        </p>
+        <div className="mt-2 flex flex-wrap gap-x-3 gap-y-1">
+          {(h.recommendedFaceShapes ?? []).map((shape) => (
+            <FaceShapeTag key={shape} shape={shape} label={label(shape)} className="text-[0.8125rem]" />
+          ))}
+        </div>
+      </div>
+      <div className="flex items-center justify-between gap-2 border-t py-1 pr-1 pl-4">
+        <div className="flex items-center gap-2.5 text-[0.8125rem] text-muted-foreground">
+          <Switch
+            checked={!hidden}
+            disabled={!isUpgraded(h)}
+            onCheckedChange={(checked) => onToggle(h, checked)}
+            aria-label={`Show ${h.name} in the app`}
+          />
+          {hidden ? "Hidden" : "Visible"}
+        </div>
+        <div className="flex items-center gap-1">
+          {typeof h.sortOrder === "number" && (
+            <span className="text-xs text-muted-foreground tabular-nums">Order {h.sortOrder}</span>
+          )}
+          <Link href={editHref(h)} className={buttonVariants({ variant: "ghost", size: "icon" })} aria-label={`Edit ${h.name}`}>
+            <Pencil />
+          </Link>
+        </div>
+      </div>
+    </li>
+  );
+}
+
+function ViewSwitch({ view, onChange }: { view: View; onChange: (view: View) => void }) {
+  const option = (value: View, text: string, icon: React.ReactNode) => (
+    <Button
+      variant="ghost"
+      size="sm"
+      aria-pressed={view === value}
+      onClick={() => onChange(value)}
+      className={cn(
+        "h-7 px-2.5 text-muted-foreground hover:bg-transparent",
+        view === value && "bg-card text-foreground shadow-sm hover:bg-card",
+      )}
+    >
+      {icon}
+      {text}
+    </Button>
+  );
+  return (
+    <div role="group" aria-label="Catalogue view" className="flex rounded-lg bg-secondary p-[3px]">
+      {option("lookbook", "Lookbook", <LayoutGrid />)}
+      {option("table", "Table", <List />)}
+    </div>
+  );
+}
+
 export default function CataloguePage() {
   const { data: haircuts, loading, error } = useHaircuts();
+  const [view, setView] = useCatalogueView();
   const [search, setSearch] = useState("");
   const [length, setLength] = useState("ALL");
   const [texture, setTexture] = useState("ALL");
@@ -170,15 +224,23 @@ export default function CataloguePage() {
     }
   };
 
+  const emptyText =
+    haircuts.length === 0
+      ? "No styles in Firestore yet. Open the app once (it seeds the bundled catalogue) or add a style."
+      : "No styles match these filters.";
+
   return (
     <>
       <PageHeader
         title="Catalogue"
         description={`${haircuts.length} styles · ${haircuts.filter((h) => h.isActive !== false).length} visible in the app`}
         actions={
-          <Link href="/catalogue/edit" className={buttonVariants()}>
-            <Plus /> New style
-          </Link>
+          <>
+            <ViewSwitch view={view} onChange={setView} />
+            <Link href="/catalogue/edit" className={buttonVariants()}>
+              <Plus /> New style
+            </Link>
+          </>
         }
       />
 
@@ -214,94 +276,117 @@ export default function CataloguePage() {
 
       {error && <p className="mb-4 text-sm text-destructive">Couldn&apos;t load the catalogue: {error}</p>}
 
-      <Card className="py-0">
-        <Table>
-          <TableHeader>
-            <TableRow>
-              <TableHead className="w-16" />
-              <TableHead>Style</TableHead>
-              <TableHead className="hidden md:table-cell">Length · Texture</TableHead>
-              <TableHead className="hidden lg:table-cell">Face shapes</TableHead>
-              <TableHead className="hidden sm:table-cell">Try-on</TableHead>
-              <TableHead className="hidden sm:table-cell text-right">Order</TableHead>
-              <TableHead>Visible</TableHead>
-              <TableHead className="hidden w-12 sm:table-cell" />
-            </TableRow>
-          </TableHeader>
-          <TableBody>
+      {view === "lookbook" ? (
+        <>
+          {!loading && filtered.length === 0 && (
+            <Card>
+              <CardContent className="py-6 text-center text-sm text-muted-foreground">{emptyText}</CardContent>
+            </Card>
+          )}
+          <ul className="grid grid-cols-[repeat(auto-fill,minmax(220px,1fr))] gap-4">
             {loading &&
-              Array.from({ length: 6 }, (_, i) => (
-                <TableRow key={i}>
-                  <TableCell colSpan={8}>
-                    <Skeleton className="h-10 w-full" />
+              Array.from({ length: 8 }, (_, i) => (
+                <li key={i} className="overflow-hidden rounded-lg border bg-card">
+                  <Skeleton className="aspect-4/3 w-full rounded-none" />
+                  <div className="space-y-2 p-4">
+                    <Skeleton className="h-4 w-3/4" />
+                    <Skeleton className="h-3 w-1/2" />
+                  </div>
+                </li>
+              ))}
+            {filtered.map((h) => (
+              <StyleCard key={h.id} haircut={h} onToggle={toggle} />
+            ))}
+          </ul>
+        </>
+      ) : (
+        <Card className="py-0">
+          <Table>
+            <TableHeader>
+              <TableRow>
+                <TableHead className="w-16" />
+                <TableHead>Style</TableHead>
+                <TableHead className="hidden md:table-cell">Length · Texture</TableHead>
+                <TableHead className="hidden lg:table-cell">Face shapes</TableHead>
+                <TableHead className="hidden sm:table-cell">Try-on</TableHead>
+                <TableHead className="hidden sm:table-cell text-right">Order</TableHead>
+                <TableHead>Visible</TableHead>
+                <TableHead className="hidden w-12 sm:table-cell" />
+              </TableRow>
+            </TableHeader>
+            <TableBody>
+              {loading &&
+                Array.from({ length: 6 }, (_, i) => (
+                  <TableRow key={i}>
+                    <TableCell colSpan={8}>
+                      <Skeleton className="h-10 w-full" />
+                    </TableCell>
+                  </TableRow>
+                ))}
+              {!loading && filtered.length === 0 && (
+                <TableRow>
+                  <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
+                    {emptyText}
+                  </TableCell>
+                </TableRow>
+              )}
+              {filtered.map((h) => (
+                <TableRow key={h.id} className={h.isActive === false ? "[&_img]:opacity-50 [&_img]:grayscale" : undefined}>
+                  <TableCell>
+                    <HaircutThumb haircut={h} className="size-12" />
+                  </TableCell>
+                  <TableCell>
+                    <Link href={editHref(h)} className="font-semibold hover:underline">
+                      {h.name}
+                    </Link>
+                    {h.isActive === false && (
+                      <Badge variant="attention" className="ml-2 align-middle">
+                        Hidden
+                      </Badge>
+                    )}
+                    <div className="font-mono text-xs text-muted-foreground">{h.id}</div>
+                    <div className="text-xs text-muted-foreground md:hidden">
+                      {label(h.length)} · {label(h.texture)}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden md:table-cell">
+                    {label(h.length)} · {label(h.texture)}
+                    <div className="text-xs text-muted-foreground">{label(h.genderStyle)}</div>
+                  </TableCell>
+                  <TableCell className="hidden lg:table-cell">
+                    <div className="flex flex-wrap gap-x-3 gap-y-1">
+                      {(h.recommendedFaceShapes ?? []).map((shape) => (
+                        <FaceShapeTag key={shape} shape={shape} label={label(shape)} />
+                      ))}
+                    </div>
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <ArBadge haircut={h} />
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell text-right tabular-nums">{h.sortOrder ?? "—"}</TableCell>
+                  <TableCell>
+                    <Switch
+                      checked={h.isActive !== false}
+                      disabled={!isUpgraded(h)}
+                      onCheckedChange={(checked) => toggle(h, checked)}
+                      aria-label={`Show ${h.name} in the app`}
+                    />
+                  </TableCell>
+                  <TableCell className="hidden sm:table-cell">
+                    <Link
+                      href={editHref(h)}
+                      className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
+                      aria-label={`Edit ${h.name}`}
+                    >
+                      <Pencil />
+                    </Link>
                   </TableCell>
                 </TableRow>
               ))}
-            {!loading && filtered.length === 0 && (
-              <TableRow>
-                <TableCell colSpan={8} className="py-10 text-center text-muted-foreground">
-                  {haircuts.length === 0
-                    ? "No styles in Firestore yet. Open the app once (it seeds the bundled catalogue) or add a style."
-                    : "No styles match these filters."}
-                </TableCell>
-              </TableRow>
-            )}
-            {filtered.map((h) => (
-              <TableRow key={h.id} className={h.isActive === false ? "[&_img]:opacity-50 [&_img]:grayscale" : undefined}>
-                <TableCell>
-                  <Thumb haircut={h} />
-                </TableCell>
-                <TableCell>
-                  <Link href={`/catalogue/edit?id=${encodeURIComponent(h.id)}`} className="font-medium hover:underline">
-                    {h.name}
-                  </Link>
-                  {h.isActive === false && (
-                    <Badge variant="attention" className="ml-2 align-middle">
-                      Hidden
-                    </Badge>
-                  )}
-                  <div className="font-mono text-xs text-muted-foreground">{h.id}</div>
-                  <div className="text-xs text-muted-foreground md:hidden">
-                    {label(h.length)} · {label(h.texture)}
-                  </div>
-                </TableCell>
-                <TableCell className="hidden md:table-cell">
-                  {label(h.length)} · {label(h.texture)}
-                  <div className="text-xs text-muted-foreground">{label(h.genderStyle)}</div>
-                </TableCell>
-                <TableCell className="hidden lg:table-cell">
-                  <div className="flex flex-wrap gap-x-3 gap-y-1">
-                    {(h.recommendedFaceShapes ?? []).map((shape) => (
-                      <FaceShapeTag key={shape} shape={shape} label={label(shape)} />
-                    ))}
-                  </div>
-                </TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <ArBadge haircut={h} />
-                </TableCell>
-                <TableCell className="hidden sm:table-cell text-right tabular-nums">{h.sortOrder ?? "—"}</TableCell>
-                <TableCell>
-                  <Switch
-                    checked={h.isActive !== false}
-                    disabled={!isUpgraded(h)}
-                    onCheckedChange={(checked) => toggle(h, checked)}
-                    aria-label={`Show ${h.name} in the app`}
-                  />
-                </TableCell>
-                <TableCell className="hidden sm:table-cell">
-                  <Link
-                    href={`/catalogue/edit?id=${encodeURIComponent(h.id)}`}
-                    className={buttonVariants({ variant: "ghost", size: "icon-sm" })}
-                    aria-label={`Edit ${h.name}`}
-                  >
-                    <Pencil />
-                  </Link>
-                </TableCell>
-              </TableRow>
-            ))}
-          </TableBody>
-        </Table>
-      </Card>
+            </TableBody>
+          </Table>
+        </Card>
+      )}
     </>
   );
 }
