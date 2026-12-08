@@ -1,17 +1,24 @@
 "use client";
 
 import { sendPasswordResetEmail, signInWithEmailAndPassword } from "firebase/auth";
-import { Scissors } from "lucide-react";
 import { useRouter } from "next/navigation";
 import { useEffect, useState } from "react";
 import { toast } from "sonner";
+import { BrandMark } from "@/components/admin-shell";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
-import { Card, CardContent } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { errorMessage } from "@/lib/admin-api";
 import { auth } from "@/lib/firebase";
+
+/** Four of the app's own styles, shown in gold-ringed wells on the brand panel. */
+const SHOWCASE = [
+  { src: "/thumbs/thumb_curtains.webp", name: "Curtains" },
+  { src: "/thumbs/thumb_french_crop.webp", name: "French Crop" },
+  { src: "/thumbs/thumb_shaggy_wolfcut.webp", name: "Shaggy Wolfcut" },
+  { src: "/thumbs/thumb_long_wavy.webp", name: "Long Wavy Hair" },
+];
 
 export default function LoginPage() {
   const { user, loading } = useAuth();
@@ -50,58 +57,89 @@ export default function LoginPage() {
   };
 
   return (
-    <div className="flex min-h-screen items-center justify-center bg-background p-4">
-      <div className="w-full max-w-sm animate-in fade-in-0 zoom-in-[0.98] duration-300 ease-out">
-        <div className="mb-8 flex flex-col items-center text-center">
-          <span className="mb-5 flex size-16 items-center justify-center rounded-[18px] bg-primary text-primary-foreground" aria-hidden>
-            <Scissors className="size-7" strokeWidth={1.75} />
-          </span>
-          <h1 className="text-[1.75rem] leading-tight font-bold tracking-[-0.022em]">Sign in to HairConsultant</h1>
-          <p className="mt-2 text-[0.9375rem] text-muted-foreground">
-            Use your admin account to manage the catalogue, users and feedback.
-          </p>
+    <div className="grid min-h-screen grid-rows-[auto_1fr] bg-background lg:grid-cols-2 lg:grid-rows-none">
+      <section className="relative flex flex-col justify-between gap-6 overflow-hidden bg-sidebar px-6 pt-6 pb-10 lg:gap-10 text-sidebar-foreground sm:px-12 lg:px-16 lg:pt-12 lg:pb-16">
+        <div className="flex items-center gap-3">
+          <BrandMark className="size-11" />
+          <div className="leading-tight">
+            <p className="font-heading text-[1.375rem] font-bold tracking-[0.04em] uppercase">HairConsultant</p>
+            <p className="text-[0.8125rem] text-sidebar-muted">Admin dashboard</p>
+          </div>
         </div>
-        <Card>
-          <CardContent>
-            <form onSubmit={submit} className="space-y-4">
-              <div className="space-y-2">
-                <Label htmlFor="email">Email</Label>
-                <Input
-                  id="email"
-                  type="email"
-                  autoComplete="email"
-                  required
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
+
+        <div className="max-w-xl space-y-5">
+          <h1 className="font-heading text-[2.25rem] leading-[0.98] font-bold tracking-[0.02em] text-balance uppercase sm:text-6xl">
+            The shop&apos;s back room
+          </h1>
+          <p className="hidden text-lg leading-relaxed text-sidebar-muted sm:block">
+            Edit the styles the app recommends, see which face shapes the scanner finds, and read what customers say.
+          </p>
+          <ul className="hidden flex-wrap gap-4 pt-2 sm:flex" aria-label="Styles from the app">
+            {SHOWCASE.map(({ src, name }) => (
+              <li
+                key={name}
+                className="thumb-well flex size-18 items-center justify-center rounded-full ring-2 ring-brand-gold sm:size-21"
+                // Light wells on the navy panel in both modes, so the dark hair stays visible.
+                style={{ "--well": "#e8e6df", "--well-lamp": "#f7f6f2" } as React.CSSProperties}
+              >
+                {/* eslint-disable-next-line @next/next/no-img-element */}
+                <img src={src} alt={name} className="size-[78%] object-contain" />
+              </li>
+            ))}
+          </ul>
+        </div>
+
+        <p className="hidden text-[0.8125rem] text-sidebar-muted lg:block">For salon staff and the app&apos;s owners.</p>
+        <div className="pole-stripe absolute inset-x-0 bottom-0 h-2.5" aria-hidden />
+      </section>
+
+      <section className="flex items-center justify-center px-4 py-8 sm:px-6 sm:py-12">
+        <div className="w-full max-w-sm animate-in fade-in-0 zoom-in-[0.98] duration-300 ease-out">
+          <form onSubmit={submit} className="space-y-5 rounded-lg border bg-card p-8 shadow-(--card-shadow)">
+            <div className="space-y-1.5">
+              <h2 className="font-heading text-4xl leading-none font-bold tracking-[0.02em] uppercase">Sign in</h2>
+              <p className="text-[0.9375rem] text-muted-foreground">Use your admin account.</p>
+            </div>
+            <div className="space-y-2">
+              <Label htmlFor="email">Email</Label>
+              <Input
+                id="email"
+                type="email"
+                autoComplete="email"
+                required
+                className="h-10"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+              />
+            </div>
+            <div className="space-y-2">
+              <div className="flex items-baseline justify-between">
+                <Label htmlFor="password">Password</Label>
+                <button
+                  type="button"
+                  className="text-sm font-semibold text-highlight underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
+                  onClick={resetPassword}
+                >
+                  Forgot password?
+                </button>
               </div>
-              <div className="space-y-2">
-                <div className="flex items-baseline justify-between">
-                  <Label htmlFor="password">Password</Label>
-                  <button
-                    type="button"
-                    className="text-xs font-medium text-primary underline-offset-4 hover:underline focus-visible:underline focus-visible:outline-none"
-                    onClick={resetPassword}
-                  >
-                    Forgot password?
-                  </button>
-                </div>
-                <Input
-                  id="password"
-                  type="password"
-                  autoComplete="current-password"
-                  required
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <Button type="submit" size="lg" className="w-full" disabled={busy}>
-                {busy ? "Signing in…" : "Sign in"}
-              </Button>
-            </form>
-          </CardContent>
-        </Card>
-      </div>
+              <Input
+                id="password"
+                type="password"
+                autoComplete="current-password"
+                required
+                className="h-10"
+                value={password}
+                onChange={(e) => setPassword(e.target.value)}
+              />
+            </div>
+            <Button type="submit" size="lg" className="h-11 w-full text-[0.9375rem]" disabled={busy}>
+              {busy ? "Signing in…" : "Sign in"}
+            </Button>
+            <p className="text-[0.8125rem] text-muted-foreground">Only accounts with admin access can open the dashboard.</p>
+          </form>
+        </div>
+      </section>
     </div>
   );
 }
