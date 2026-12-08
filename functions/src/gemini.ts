@@ -11,7 +11,7 @@ const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
 /** Only the calls the Android app makes are forwarded (see GeminiEndpoint.kt in the app). */
 const ALLOWED_PATH =
-  /^\/v1beta\/models\/(gemini-2\.5-flash|gemini-2\.5-flash-image|text-embedding-004):(generateContent|embedContent)$/;
+  /^\/v1beta\/models\/(gemini-2\.5-flash|gemini-2\.5-flash-image|gemini-3\.1-flash-image|text-embedding-004):(generateContent|embedContent)$/;
 
 const PER_MINUTE_LIMIT = 30;
 const PER_DAY_LIMIT = 500;
