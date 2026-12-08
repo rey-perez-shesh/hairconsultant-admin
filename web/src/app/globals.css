@@ -19,6 +19,8 @@
   --color-warn-line: var(--warn-line);
   --color-warn-ink: var(--warn-ink);
   --color-success: var(--success);
+  --color-status-on: var(--status-on);
+  --color-status-off: var(--status-off);
   --color-well: var(--well);
   --color-well-lamp: var(--well-lamp);
   --color-brand-navy: var(--brand-navy);
@@ -102,6 +104,9 @@
   --warn-line: #e9cf98;
   --warn-ink: #5c3b00;
   --success: #2f8a4e;
+  /* The status lights on account badges: green for active, red for disabled. */
+  --status-on: #2f8a4e;
+  --status-off: #c9302c;
   /* Face shapes keep one hue each, toned to sit with navy and brass. */
   --face-oval: #2f6fc0;
   --face-round: #9a7650;
@@ -153,6 +158,8 @@
   --warn-line: #5a4520;
   --warn-ink: #f3d39a;
   --success: #6cc07b;
+  --status-on: #6cc07b;
+  --status-off: #ff6b5e;
   --face-oval: #5b9be6;
   --face-round: #bc9a74;
   --face-square: #4fb8c6;

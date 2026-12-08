@@ -5,7 +5,7 @@ import { ChevronRight, Search } from "lucide-react";
 import Link from "next/link";
 import { useMemo, useState } from "react";
 import { PageHeader } from "@/components/admin-shell";
-import { Badge } from "@/components/ui/badge";
+import { StatusBadge } from "@/components/common";
 import { Button } from "@/components/ui/button";
 import { Card } from "@/components/ui/card";
 import { Input } from "@/components/ui/input";
@@ -116,7 +116,7 @@ export default function UsersPage() {
                 <TableCell className="hidden sm:table-cell">{formatDate(u.createdAtEpochMillis)}</TableCell>
                 <TableCell className="hidden sm:table-cell">{formatDate(u.lastActiveAtEpochMillis)}</TableCell>
                 <TableCell>
-                  {u.disabled ? <Badge variant="attention">Disabled</Badge> : <Badge variant="secondary">Active</Badge>}
+                  <StatusBadge disabled={u.disabled === true} />
                 </TableCell>
                 <TableCell>
                   <ChevronRight className="size-4 text-muted-foreground" />

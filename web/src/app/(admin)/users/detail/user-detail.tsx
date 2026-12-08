@@ -7,7 +7,7 @@ import { useRouter, useSearchParams } from "next/navigation";
 import { useCallback, useEffect, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/admin-shell";
-import { ConfirmDialog, FaceShapeTag, HaircutThumb, Stars } from "@/components/common";
+import { ConfirmDialog, FaceShapeTag, HaircutThumb, StatusBadge, Stars } from "@/components/common";
 import { Badge } from "@/components/ui/badge";
 import { Button, buttonVariants } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -124,8 +124,12 @@ function StylePassport({
         <div className="min-w-0 flex-1">
           <p className="truncate font-heading text-xl leading-tight font-bold tracking-[0.03em] uppercase">{name}</p>
           <p className="truncate text-xs text-sidebar-muted">{since ? `Customer since ${formatDate(since)}` : "Style passport"}</p>
+          {disabled && (
+            <div className="mt-1.5">
+              <StatusBadge disabled />
+            </div>
+          )}
         </div>
-        {disabled && <Badge variant="attention">Disabled</Badge>}
       </div>
       <div className="px-4 pt-5 pb-4">
         <p className="font-heading text-[1.75rem] leading-none font-semibold tracking-[0.02em] uppercase">

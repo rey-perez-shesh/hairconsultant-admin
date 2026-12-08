@@ -15,6 +15,8 @@ colors:
   warn-line: "#e9cf98"
   warn-ink: "#5c3b00"
   success: "#2f8a4e"
+  status-on: "#2f8a4e"
+  status-off: "#c9302c"
   destructive: "#b3261e"
   paper-ground: "#f2f0ea"
   card-white: "#ffffff"
@@ -48,6 +50,8 @@ colors:
   dark-warn-line: "#5a4520"
   dark-warn-ink: "#f3d39a"
   dark-success: "#6cc07b"
+  dark-status-on: "#6cc07b"
+  dark-status-off: "#ff6b5e"
   dark-sidebar-muted: "#b4bdcc"
   dark-well: "#1b2638"
   dark-well-lamp: "#4a525e"
@@ -244,6 +248,7 @@ The Android app's Navy & Brass palette. Values are hex or alpha `rgb()`, the sou
 - **Warn** (warn, warn-soft, warn-line, warn-ink): amber for states that need a look. The attention badge (Hidden style, Disabled user) and the storage status banner.
 - **Destructive** (destructive; dark-destructive): delete actions, as a tint with red text, never a solid fill.
 - **Success** (success; dark-success): confirmations only.
+- **Status lights** (status-on green, status-off red; brighter in dark): the dot in an account's status badge, Active or Disabled. Never used without the word beside it.
 - **Face-shape hues** (face-oval blue, face-round brown, face-square teal, face-heart rose, face-diamond green, each with a brighter dark value): fixed per shape on tags, the split bar, category bars and the Overview "Face shape found" step. None of them is navy or brass.
 
 ### Neutral
@@ -323,6 +328,7 @@ One 8px base radius. Cards, stat tiles, inputs, selects, the segmented-control t
 - **Today chip:** capsule, 32px, white with a hairline; a 6px brass dot, the date in ink at 500, the PHT time in ink-muted. Overview only.
 - **Badges:** 20px capsules, 12px/600, sentence case. Neutral fill for states and try-on type; attention (warn-soft, warn-line border, warn-ink) for Hidden and Disabled.
 - **Face-shape tag:** a hue square plus the shape name, no container.
+- **Status badge** (`StatusBadge`): an account's state with a light. Active is a neutral badge with a green light; Disabled is the attention badge with a red light. Users list and the passport.
 
 ### Cards
 - 8px radius, card white, 1px hairline, the faint card shadow, 16px padding (12px small). Header is a condensed uppercase title over a muted description, with an optional top-right action.

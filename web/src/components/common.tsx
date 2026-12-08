@@ -13,6 +13,7 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
+import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { api, errorMessage } from "@/lib/admin-api";
@@ -43,6 +44,22 @@ export function BackfillButton({ label = "Recalculate stats" }: { label?: string
       <RefreshCw className={busy ? "animate-spin" : undefined} />
       {busy ? "Recalculating…" : label}
     </Button>
+  );
+}
+
+/** An account's status with a light: green for Active, red for Disabled. The word carries the meaning too. */
+export function StatusBadge({ disabled }: { disabled: boolean }) {
+  return (
+    <Badge variant={disabled ? "attention" : "secondary"} className="gap-1.5 pl-1.5">
+      <span
+        className={cn(
+          "size-2 rounded-full ring-2",
+          disabled ? "bg-status-off ring-status-off/25" : "bg-status-on ring-status-on/25",
+        )}
+        aria-hidden
+      />
+      {disabled ? "Disabled" : "Active"}
+    </Badge>
   );
 }
 
