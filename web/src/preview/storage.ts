@@ -31,3 +31,11 @@ export async function deleteObject(fileRef: StorageRef) {
   if (url) URL.revokeObjectURL(url);
   files.delete(fileRef.fullPath);
 }
+
+/** Like a healthy bucket: metadata of a file that was never uploaded is "not found". */
+export async function getMetadata(fileRef: StorageRef) {
+  if (!files.has(fileRef.fullPath)) {
+    throw Object.assign(new Error(`No preview file at ${fileRef.fullPath}`), { code: "storage/object-not-found", status: 404 });
+  }
+  return { fullPath: fileRef.fullPath };
+}

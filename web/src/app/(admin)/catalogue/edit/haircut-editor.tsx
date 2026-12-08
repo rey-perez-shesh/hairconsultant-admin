@@ -419,12 +419,15 @@ export function HaircutEditor() {
             <CardContent className="space-y-3">
               {thumbnailPreview ? (
                 // eslint-disable-next-line @next/next/no-img-element
-                <img src={thumbnailPreview} alt="" className="mx-auto aspect-square w-full max-w-72 rounded-lg bg-muted object-contain" />
+                <img src={thumbnailPreview} alt="" className="thumb-well mx-auto aspect-square w-full max-w-72 rounded-lg object-contain p-4" />
               ) : (
-                <div className="mx-auto flex aspect-square w-full max-w-72 flex-col items-center justify-center gap-2 rounded-lg bg-muted text-sm text-muted-foreground">
+                <div className="thumb-well mx-auto flex aspect-square w-full max-w-72 flex-col items-center justify-center gap-2 rounded-lg text-sm text-muted-foreground">
                   <ImageOff className="size-6" />
-                  {existing?.imageUrl?.includes("/drawable/") ? "Bundled in the app only" : "No thumbnail"}
+                  No thumbnail
                 </div>
+              )}
+              {thumbnailPreview?.startsWith("/thumbs/") && (
+                <p className="text-center text-xs text-muted-foreground">Built into the app. Upload an image to replace it.</p>
               )}
               <Label
                 htmlFor="thumbnail"

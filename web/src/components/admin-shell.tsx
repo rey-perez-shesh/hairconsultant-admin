@@ -21,6 +21,7 @@ import { useEffect, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
+import { StorageStatus } from "@/components/storage-status";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
 import { api, errorMessage } from "@/lib/admin-api";
 import { auth } from "@/lib/firebase";
@@ -39,6 +40,9 @@ function isActive(pathname: string, href: string) {
   return href === "/" ? pathname === "/" : pathname === href || pathname.startsWith(`${href}/`);
 }
 
+/** Ghost icon button for the navy sidebar: cream icon, a faint cream wash on hover. */
+const ON_NAVY_ICON = "size-10 text-sidebar-foreground hover:bg-white/10 hover:text-sidebar-foreground aria-expanded:bg-white/10 aria-expanded:text-sidebar-foreground focus-visible:ring-sidebar-ring/60";
+
 function ThemeToggle() {
   const { resolvedTheme, setTheme } = useTheme();
   const dark = resolvedTheme === "dark";
@@ -46,6 +50,7 @@ function ThemeToggle() {
     <Button
       variant="ghost"
       size="icon"
+      className={ON_NAVY_ICON}
       aria-label={dark ? "Switch to light mode" : "Switch to dark mode"}
       onClick={() => setTheme(dark ? "light" : "dark")}>
       {dark ? <Sun /> : <Moon />}
@@ -130,7 +135,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   if (!isAdmin) return <NoAccess />;
 
   const nav = (
-    <nav className="flex flex-col gap-0.5 px-3">
+    <nav aria-label="Dashboard sections" className="flex flex-col gap-1 px-3">
       {NAV.map(({ href, label, icon: Icon }) => {
         const active = isActive(pathname, href);
         return (
@@ -140,11 +145,14 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             aria-current={active ? "page" : undefined}
             onClick={() => setMenuOpen(false)}
             className={cn(
-              "flex h-8 items-center gap-2.5 rounded-md px-2.5 text-sm text-sidebar-foreground transition-colors duration-150 hover:bg-foreground/6 focus-visible:outline-2 focus-visible:outline-sidebar-ring",
-              active && "bg-sidebar-accent font-medium text-sidebar-accent-foreground hover:bg-sidebar-accent",
+              "flex h-10 items-center gap-3 rounded-md px-3 text-[0.9375rem] font-medium text-sidebar-foreground transition-colors duration-150 hover:bg-white/8 focus-visible:outline-2 focus-visible:outline-sidebar-ring",
+              active && "bg-sidebar-accent font-semibold text-sidebar-accent-foreground hover:bg-sidebar-accent",
             )}
           >
-            <Icon className={cn("size-4 text-sidebar-primary", active && "text-sidebar-accent-foreground")} strokeWidth={1.75} />
+            <Icon
+              className={cn("size-[1.125rem] text-sidebar-muted", active && "text-sidebar-accent-foreground")}
+              strokeWidth={1.8}
+            />
             {label}
           </Link>
         );
@@ -153,61 +161,92 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   );
 
   const footer = (
-    <div className="mx-3 flex items-center gap-2 rounded-lg bg-foreground/5 p-2 pl-3">
+    <div className="mx-3 flex items-center gap-0.5 rounded-lg bg-white/6 py-1 pr-1 pl-3">
       <div className="min-w-0 flex-1">
         <p className="truncate text-sm font-medium" title={user.email ?? ""}>
           {user.email}
         </p>
-        <p className="text-xs text-muted-foreground">Admin</p>
+        <p className="text-xs text-sidebar-muted">Admin</p>
       </div>
       <ThemeToggle />
-      <Button variant="ghost" size="icon" aria-label="Sign out" title="Sign out" onClick={() => signOut(auth)}>
+      <Button
+        variant="ghost"
+        size="icon"
+        className={ON_NAVY_ICON}
+        aria-label="Sign out"
+        title="Sign out"
+        onClick={() => signOut(auth)}
+      >
         <LogOut />
       </Button>
     </div>
   );
 
   return (
-    <div className="min-h-screen lg:grid lg:grid-cols-[240px_1fr]">
-      <aside className="sticky top-0 hidden h-screen flex-col gap-6 border-r border-sidebar-border bg-sidebar py-5 backdrop-blur-2xl backdrop-saturate-150 lg:flex">
+    <div className="min-h-screen lg:grid lg:grid-cols-[248px_1fr]">
+      <aside className="sticky top-0 hidden h-screen flex-col border-r border-sidebar-border bg-sidebar pb-4 text-sidebar-foreground lg:flex">
         <Brand />
-        <div className="flex-1">{nav}</div>
+        <div className="pole-stripe" aria-hidden />
+        <div className="flex-1 pt-4">{nav}</div>
         {footer}
       </aside>
 
-      <header className="sticky top-0 z-30 flex h-14 items-center justify-between border-b bg-background/80 pr-2 backdrop-blur-xl backdrop-saturate-150 lg:hidden">
-        <Brand />
-        <Button
-          variant="ghost"
-          size="icon"
-          aria-label={menuOpen ? "Close menu" : "Open menu"}
-          aria-expanded={menuOpen}
-          onClick={() => setMenuOpen((open) => !open)}
-        >
-          {menuOpen ? <X /> : <Menu />}
-        </Button>
+      <header className="sticky top-0 z-30 bg-sidebar text-sidebar-foreground lg:hidden">
+        <div className="flex h-15 items-center justify-between pr-2">
+          <Brand />
+          <Button
+            variant="ghost"
+            size="icon"
+            className={ON_NAVY_ICON}
+            aria-label={menuOpen ? "Close menu" : "Open menu"}
+            aria-expanded={menuOpen}
+            onClick={() => setMenuOpen((open) => !open)}
+          >
+            {menuOpen ? <X /> : <Menu />}
+          </Button>
+        </div>
+        <div className="pole-stripe" aria-hidden />
       </header>
       {menuOpen && (
-        <div className="fixed inset-x-0 top-14 z-20 space-y-4 border-b bg-background py-3 shadow-[0_16px_32px_-16px_rgb(0_0_0/0.2)] animate-in fade-in-0 slide-in-from-top-2 duration-200 ease-out lg:hidden">
+        <div className="fixed inset-x-0 top-[66px] z-20 space-y-4 bg-sidebar py-3 text-sidebar-foreground shadow-[0_16px_32px_-16px_rgb(0_0_0/0.35)] animate-in fade-in-0 slide-in-from-top-2 duration-200 ease-out lg:hidden">
           {nav}
           {footer}
         </div>
       )}
 
-      <main className="min-w-0 px-4 py-6 md:px-8 md:py-8 xl:px-10">{children}</main>
+      <main className="min-w-0 px-4 py-6 md:px-8 md:py-8 xl:px-10">
+        <StorageStatus />
+        {children}
+      </main>
     </div>
+  );
+}
+
+/** The app's mark: gold scissors in a navy disc with a gold ring, over the name in signage capitals. */
+export function BrandMark({ className }: { className?: string }) {
+  return (
+    <span
+      className={cn(
+        "flex size-10 shrink-0 items-center justify-center rounded-full bg-brand-navy text-brand-gold ring-2 ring-brand-gold",
+        className,
+      )}
+      aria-hidden
+    >
+      <Scissors className="size-5" strokeWidth={1.8} />
+    </span>
   );
 }
 
 function Brand() {
   return (
-    <Link href="/" className="flex items-center gap-2.5 px-5 focus-visible:outline-2 focus-visible:outline-sidebar-ring">
-      <span className="flex size-7 items-center justify-center rounded-[7px] bg-primary text-primary-foreground" aria-hidden>
-        <Scissors className="size-3.5" />
-      </span>
+    <Link
+      href="/"
+      className="flex items-center gap-3 px-5 py-4 focus-visible:outline-2 focus-visible:outline-sidebar-ring lg:pt-5"
+    >
+      <BrandMark />
       <span className="leading-tight">
-        <span className="block text-sm font-semibold">HairConsultant</span>
-        <span className="block text-xs text-muted-foreground">Admin</span>
+        <span className="block font-heading text-[1.3125rem] font-bold tracking-[0.04em] uppercase">HairConsultant</span>
+        <span className="block text-[0.8125rem] text-sidebar-muted">Admin dashboard</span>
       </span>
     </Link>
   );
@@ -250,8 +289,10 @@ export function PageHeader({
   return (
     <div className="mb-7 flex flex-wrap items-end justify-between gap-x-6 gap-y-3">
       <div className="min-w-0">
-        <h1 className="text-[1.75rem] leading-tight font-bold tracking-[-0.022em] text-balance md:text-[2rem]">{title}</h1>
-        {description && <p className="mt-1 text-sm text-muted-foreground">{description}</p>}
+        <h1 className="font-heading text-[2.25rem] leading-none font-bold tracking-[0.02em] text-balance uppercase md:text-[2.75rem]">
+          {title}
+        </h1>
+        {description && <p className="mt-2 text-[0.9375rem] text-muted-foreground">{description}</p>}
       </div>
       {actions && <div className="flex flex-wrap items-center gap-2">{actions}</div>}
     </div>
