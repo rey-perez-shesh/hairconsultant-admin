@@ -17,6 +17,7 @@ import {
 } from "recharts";
 import { Button } from "@/components/ui/button";
 import { Card, CardAction, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
+import { Skeleton } from "@/components/ui/skeleton";
 import { Table, TableBody, TableCell, TableHead, TableHeader, TableRow } from "@/components/ui/table";
 import { formatNumber } from "@/lib/format";
 
@@ -30,11 +31,11 @@ function useChartTokens() {
     const style = typeof document === "undefined" ? null : getComputedStyle(document.documentElement);
     const read = (name: string, fallback: string) => style?.getPropertyValue(name).trim() || fallback;
     return {
-      series: read("--series-1", "#2a78d6"),
+      series: read("--series-1", "#1f3354"),
       grid: read("--chart-grid", "#e5e5e5"),
       text: read("--muted-foreground", "#737373"),
       surface: read("--card", "#ffffff"),
-      highlight: read("--highlight", "#f08a3c"),
+      highlight: read("--highlight", "#94701f"),
       read,
       theme: resolvedTheme,
     };
@@ -74,6 +75,7 @@ export function ChartCard({
   valueLabel,
   format = formatNumber,
   emptyText = "No data yet.",
+  loading = false,
   children,
 }: {
   title: string;
@@ -82,6 +84,8 @@ export function ChartCard({
   valueLabel: string;
   format?: (value: number) => string;
   emptyText?: string;
+  /** Shows a placeholder instead of the empty text until the data has arrived. */
+  loading?: boolean;
   children: React.ReactNode;
 }) {
   const [asTable, setAsTable] = useState(false);
@@ -104,7 +108,9 @@ export function ChartCard({
         </CardAction>
       </CardHeader>
       <CardContent>
-        {empty ? (
+        {loading ? (
+          <Skeleton className="h-60 w-full" />
+        ) : empty ? (
           <p className="py-6 text-center text-sm text-muted-foreground">{emptyText}</p>
         ) : asTable ? (
           <div className="max-h-72 overflow-auto">
@@ -183,7 +189,7 @@ export function HorizontalBars({
   );
 }
 
-/** Daily counts as bars, oldest first; today's bar (the last one) is set in the highlight orange. */
+/** Daily counts as bars, oldest first; today's bar (the last one) is set in the highlight brass. */
 export function DailyBars({
   data,
   valueLabel,
@@ -258,7 +264,7 @@ export function TimeSeries({
             dataKey="value"
             stroke={t.series}
             strokeWidth={2}
-            // Only today's entry gets a mark, in the highlight orange.
+            // Only today's entry gets a mark, in the highlight brass.
             dot={(props: { cx?: number; cy?: number; index?: number }) =>
               props.index === data.length - 1 && props.cx !== undefined && props.cy !== undefined ? (
                 <circle key="today" cx={props.cx} cy={props.cy} r={4} fill={t.highlight} stroke={t.surface} strokeWidth={2} />
@@ -275,19 +281,35 @@ export function TimeSeries({
   );
 }
 
-/** Rounded strip that holds StatTiles as cells divided by hairlines. */
-export const FIGURE_STRIP = "grid gap-px overflow-hidden rounded-xl bg-border shadow-(--card-shadow)";
+/** Grid that holds StatTiles side by side, each its own small card. */
+export const FIGURE_STRIP = "grid gap-3";
 
-/** Headline figure, set in a fixed cell of a FIGURE_STRIP. */
-export function StatTile({ label, value, hint }: { label: string; value: string; hint?: string }) {
+/** Headline figure in its own tile: a small capitals label, a condensed figure, a hint. */
+export function StatTile({
+  label,
+  value,
+  hint,
+  loading = false,
+}: {
+  label: string;
+  value: string;
+  hint?: string;
+  /** Shows placeholders instead of a figure that hasn't loaded (never a misleading 0). */
+  loading?: boolean;
+}) {
   return (
-    <div className="min-w-0 bg-card px-5 py-4">
-      <div className="truncate text-sm text-muted-foreground">{label}</div>
-      <div className="mt-1.5 text-2xl leading-tight font-semibold tracking-tight tabular-nums">{value}</div>
-      {hint && (
-        <div className="mt-1.5 text-xs text-muted-foreground">
-          {hint}
-        </div>
+    <div className="min-w-0 rounded-lg border bg-card px-4.5 py-4 shadow-(--card-shadow)">
+      <div className="truncate text-xs font-semibold tracking-[0.08em] text-muted-foreground uppercase">{label}</div>
+      {loading ? (
+        <>
+          <Skeleton className="mt-2 h-8 w-16" />
+          <Skeleton className="mt-2 h-3.5 w-24" />
+        </>
+      ) : (
+        <>
+          <div className="mt-1.5 font-heading text-[2.375rem] leading-none font-semibold tabular-nums">{value}</div>
+          {hint && <div className="mt-1.5 text-[0.8125rem] text-muted-foreground">{hint}</div>}
+        </>
       )}
     </div>
   );

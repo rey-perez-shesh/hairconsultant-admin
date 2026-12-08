@@ -30,8 +30,8 @@ function feedbackQuery(rating: string) {
 }
 
 export default function FeedbackPage() {
-  const { data: stats } = useGlobalStats();
-  const { data: daily } = useDailyStats(30);
+  const { data: stats, loading: statsLoading } = useGlobalStats();
+  const { data: daily, loading: dailyLoading } = useDailyStats(30);
   const [rating, setRating] = useState("ALL");
   const [emails, setEmails] = useState<Record<string, string>>({});
   const base = useMemo(() => feedbackQuery(rating), [rating]);
@@ -105,9 +105,10 @@ export default function FeedbackPage() {
       />
 
       <div className={`${FIGURE_STRIP} grid-cols-2 sm:grid-cols-3 [&>:first-child]:col-span-2 sm:[&>:first-child]:col-span-1`}>
-        <StatTile label="Average rating" value={average === null ? "—" : `${average.toFixed(2)} / 5`} />
-        <StatTile label="Reviews" value={formatNumber(total)} />
+        <StatTile loading={statsLoading} label="Average rating" value={average === null ? "—" : `${average.toFixed(2)} / 5`} />
+        <StatTile loading={statsLoading} label="Reviews" value={formatNumber(total)} />
         <StatTile
+          loading={statsLoading}
           label="Satisfied"
           value={positive === null ? "—" : `${Math.round(positive * 100)}%`}
           hint="Rated 4 or 5 stars"
@@ -115,11 +116,12 @@ export default function FeedbackPage() {
       </div>
 
       <div className="mt-6 grid items-start gap-6 lg:grid-cols-2">
-        <ChartCard title="Rating distribution" data={distribution} valueLabel="Reviews">
+        <ChartCard title="Rating distribution" loading={statsLoading} data={distribution} valueLabel="Reviews">
           <HorizontalBars data={distribution} valueLabel="Reviews" />
         </ChartCard>
         <ChartCard
           title="Average rating per day"
+          loading={dailyLoading}
           description="Days with at least one review, last 30 days"
           data={trend}
           valueLabel="Average rating"
@@ -131,7 +133,7 @@ export default function FeedbackPage() {
       </div>
 
       <div className="mt-8 mb-3 flex flex-wrap items-center justify-between gap-2">
-        <h2 className="text-xl font-semibold tracking-[-0.015em]">Reviews</h2>
+        <h2 className="font-heading text-2xl font-bold tracking-[0.02em] uppercase">Reviews</h2>
         <OptionSelect ariaLabel="Filter by rating" className="w-40" value={rating} onChange={setRating} options={RATING_FILTERS} />
       </div>
       <Card className="py-0">

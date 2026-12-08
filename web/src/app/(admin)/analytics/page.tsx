@@ -14,7 +14,7 @@ const RANGES = { "7": "Last 7 days", "30": "Last 30 days", "90": "Last 90 days" 
 export default function AnalyticsPage() {
   const [range, setRange] = useState("30");
   const { data: stats, loading } = useGlobalStats();
-  const { data: daily } = useDailyStats(Number(range));
+  const { data: daily, loading: dailyLoading } = useDailyStats(Number(range));
   const { data: haircuts } = useHaircuts();
 
   const c = stats?.consultations;
@@ -67,28 +67,29 @@ export default function AnalyticsPage() {
             ["AI stylist requests per day", "aiRequests", "Requests"],
           ] as const
         ).map(([title, field, unit]) => (
-          <ChartCard key={field} title={title} description={RANGES[range as keyof typeof RANGES]} data={series(field)} valueLabel={unit}>
+          <ChartCard key={field} title={title} description={RANGES[range as keyof typeof RANGES]} data={series(field)} valueLabel={unit} loading={dailyLoading}>
             <DailyBars data={series(field)} valueLabel={unit} height={180} />
           </ChartCard>
         ))}
       </div>
 
-      <h2 className="mt-10 mb-3 text-xl font-semibold tracking-[-0.015em]">Scan results</h2>
+      <h2 className="mt-10 mb-3 font-heading text-2xl font-bold tracking-[0.02em] uppercase">Scan results</h2>
       <div className="grid items-start gap-6 md:grid-cols-2">
         {breakdowns.map(({ title, data, unit, ink }) => (
-          <ChartCard key={title} title={title} description="All time" data={data} valueLabel={unit}>
+          <ChartCard key={title} title={title} description="All time" data={data} valueLabel={unit} loading={loading}>
             <HorizontalBars data={data} valueLabel={unit} inkFor={ink} />
           </ChartCard>
         ))}
       </div>
 
-      <h2 className="mt-10 mb-3 text-xl font-semibold tracking-[-0.015em]">Popular styles</h2>
+      <h2 className="mt-10 mb-3 font-heading text-2xl font-bold tracking-[0.02em] uppercase">Popular styles</h2>
       <div className="grid items-start gap-6 lg:grid-cols-2">
-        <ChartCard title="Most chosen after a consultation" description="Top 10, all time" data={top(c?.byHaircut)} valueLabel="Times chosen">
+        <ChartCard title="Most chosen after a consultation" description="Top 10, all time" data={top(c?.byHaircut)} valueLabel="Times chosen" loading={loading}>
           <HorizontalBars data={top(c?.byHaircut)} valueLabel="Times chosen" />
         </ChartCard>
         <ChartCard
           title="Most favorited"
+          loading={loading}
           description={`Top 10 · ${formatNumber(c?.favorites)} favorites in total`}
           data={top(c?.favoritesByHaircut)}
           valueLabel="Favorites"
@@ -98,15 +99,16 @@ export default function AnalyticsPage() {
         </ChartCard>
       </div>
 
-      <h2 className="mt-10 mb-1 text-xl font-semibold tracking-[-0.015em]">Classifier health</h2>
+      <h2 className="mt-10 mb-1 font-heading text-2xl font-bold tracking-[0.02em] uppercase">Classifier health</h2>
       <p className="mb-3 text-sm text-muted-foreground">
         Based on {formatNumber(analysed)} consultations from app versions that record confidence scores.
       </p>
       <div className={`${FIGURE_STRIP} grid-cols-2 lg:grid-cols-4`}>
-        <StatTile label="Face shape confidence" value={formatPercent(avg(quality?.faceShapeConfidenceSum))} hint="Average" />
-        <StatTile label="Hair length confidence" value={formatPercent(avg(quality?.hairLengthConfidenceSum))} hint="Average" />
-        <StatTile label="Hair texture confidence" value={formatPercent(avg(quality?.hairTextureConfidenceSum))} hint="Average" />
+        <StatTile loading={loading} label="Face shape confidence" value={formatPercent(avg(quality?.faceShapeConfidenceSum))} hint="Average" />
+        <StatTile loading={loading} label="Hair length confidence" value={formatPercent(avg(quality?.hairLengthConfidenceSum))} hint="Average" />
+        <StatTile loading={loading} label="Hair texture confidence" value={formatPercent(avg(quality?.hairTextureConfidenceSum))} hint="Average" />
         <StatTile
+          loading={loading}
           label="Second check agreed"
           value={formatPercent(analysed > 0 ? (quality?.sourcesAgreed ?? 0) / analysed : null)}
           hint="ML Kit verifier matched the face shape"
