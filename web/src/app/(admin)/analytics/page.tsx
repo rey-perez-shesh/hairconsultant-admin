@@ -90,7 +90,7 @@ export default function AnalyticsPage() {
         <ChartCard
           title="Most favorited"
           loading={loading}
-          description={`Top 10 · ${formatNumber(c?.favorites)} favorites in total`}
+          description={loading ? "Top 10" : `Top 10 · ${formatNumber(c?.favorites)} favorites in total`}
           data={top(c?.favoritesByHaircut)}
           valueLabel="Favorites"
           emptyText="No favorites synced yet (needs the updated app)."

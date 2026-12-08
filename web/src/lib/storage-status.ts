@@ -1,17 +1,17 @@
 "use client";
 
-import { getMetadata, ref } from "firebase/storage";
+import { list, ref } from "firebase/storage";
 import { storage } from "@/lib/firebase";
 
 /**
  * False when Cloud Storage refuses requests for billing: a project on the Spark plan with no billing
  * account answers every file request with HTTP 402, which the SDK reports as storage/quota-exceeded.
- * Asks for an object that doesn't exist under haircuts/ (admins may read there), so a healthy bucket
- * answers "not found" and nothing is downloaded.
+ * Lists an empty folder under haircuts/ (signed-in users may read there): a healthy bucket answers
+ * 200 with no items, so nothing is downloaded and the browser console stays clean.
  */
 export async function storageAvailable(): Promise<boolean> {
   try {
-    await getMetadata(ref(storage, "haircuts/_status-probe/thumb-0.png"));
+    await list(ref(storage, "haircuts/_status-probe"), { maxResults: 1 });
     return true;
   } catch (error) {
     const { code, status } = error as { code?: string; status?: number };

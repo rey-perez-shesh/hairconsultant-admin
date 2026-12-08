@@ -32,10 +32,12 @@ export async function deleteObject(fileRef: StorageRef) {
   files.delete(fileRef.fullPath);
 }
 
-/** Like a healthy bucket: metadata of a file that was never uploaded is "not found". */
-export async function getMetadata(fileRef: StorageRef) {
-  if (!files.has(fileRef.fullPath)) {
-    throw Object.assign(new Error(`No preview file at ${fileRef.fullPath}`), { code: "storage/object-not-found", status: 404 });
-  }
-  return { fullPath: fileRef.fullPath };
+/** Like a healthy bucket: the files uploaded in this preview under the folder, one level deep. */
+export async function list(folderRef: StorageRef, options?: { maxResults?: number }) {
+  const prefix = `${folderRef.fullPath}/`;
+  const items = [...files.keys()]
+    .filter((path) => path.startsWith(prefix) && !path.slice(prefix.length).includes("/"))
+    .slice(0, options?.maxResults)
+    .map((path) => ref(null, path));
+  return { items, prefixes: [] as StorageRef[] };
 }
