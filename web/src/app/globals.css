@@ -7,23 +7,34 @@
 @theme inline {
   --color-background: var(--background);
   --color-foreground: var(--foreground);
-  --font-sans: -apple-system, BlinkMacSystemFont, "SF Pro Text", var(--font-inter), system-ui, sans-serif;
+  /* The Android app's faces: Barlow for text, Barlow Condensed for signage (titles, figures). */
+  --font-sans: var(--font-barlow), system-ui, sans-serif;
+  --font-heading: var(--font-barlow-condensed), var(--font-barlow), system-ui, sans-serif;
   --font-mono: ui-monospace, "Cascadia Mono", Consolas, monospace;
   --color-highlight: var(--highlight);
   --color-highlight-soft: var(--highlight-soft);
   --color-highlight-ink: var(--highlight-ink);
+  --color-warn: var(--warn);
+  --color-warn-soft: var(--warn-soft);
+  --color-warn-line: var(--warn-line);
+  --color-warn-ink: var(--warn-ink);
   --color-success: var(--success);
+  --color-well: var(--well);
+  --color-well-lamp: var(--well-lamp);
+  --color-brand-navy: var(--brand-navy);
+  --color-brand-gold: var(--brand-gold);
+  --color-brand-cream: var(--brand-cream);
   --color-face-oval: var(--face-oval);
   --color-face-round: var(--face-round);
   --color-face-square: var(--face-square);
   --color-face-heart: var(--face-heart);
   --color-face-diamond: var(--face-diamond);
-  --font-heading: var(--font-sans);
   /* Strong ease-out: instant response, soft landing. Backs every `ease-out` utility and animate-in. */
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
   --color-sidebar-ring: var(--sidebar-ring);
   --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-muted: var(--sidebar-muted);
   --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
   --color-sidebar-accent: var(--sidebar-accent);
   --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
@@ -49,100 +60,137 @@
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
   --radius-sm: calc(var(--radius) * 0.6);
-  --radius-md: calc(var(--radius) * 0.8);
+  --radius-md: calc(var(--radius) * 0.75);
   --radius-lg: var(--radius);
-  --radius-xl: calc(var(--radius) * 1.4);
-  --radius-2xl: calc(var(--radius) * 1.8);
-  --radius-3xl: calc(var(--radius) * 2.2);
-  --radius-4xl: calc(var(--radius) * 2.6);
+  --radius-xl: calc(var(--radius) * 1.25);
+  --radius-2xl: calc(var(--radius) * 1.5);
+  --radius-3xl: calc(var(--radius) * 2);
+  --radius-4xl: calc(var(--radius) * 2.5);
 }
 
-/* Apple system palette: grouped gray background, white inset groups, systemIndigo as the accent,
-   systemOrange as the one highlight, hairline separators, translucent sidebar (vibrancy). */
+/* Navy & Brass, the Android app's palette: a warm paper ground, white cards with a hairline,
+   a navy sidebar in both modes, navy actions (brass in dark), brass for "today" and stars. */
 :root {
-  --background: #e9e9ef;
-  --foreground: #1d1d1f;
+  --brand-navy: #0f1b2d;
+  --brand-gold: #d4af5a;
+  --brand-cream: #f3f1ea;
+  --background: #f2f0ea;
+  --foreground: #111a28;
   --card: #ffffff;
-  --card-foreground: #1d1d1f;
+  --card-foreground: #111a28;
   --popover: #ffffff;
-  --popover-foreground: #1d1d1f;
-  --primary: #5856d6;
-  --primary-foreground: #ffffff;
-  --secondary: rgb(118 118 128 / 0.12);
-  --secondary-foreground: #1d1d1f;
-  --muted: rgb(118 118 128 / 0.08);
-  --muted-foreground: #636366;
-  --accent: rgb(88 86 214 / 0.1);
-  --accent-foreground: #4b49c4;
-  --destructive: #ff3b30;
-  --border: rgb(60 60 67 / 0.13);
-  --input: rgb(60 60 67 / 0.18);
-  --ring: rgb(88 86 214 / 0.45);
-  --highlight: #ff9500;
-  --highlight-soft: rgb(255 149 0 / 0.14);
-  --highlight-ink: #c45f00;
-  --success: #34c759;
-  /* Face shapes take Apple system hues, none of them the accent indigo or the highlight orange. */
-  --face-oval: #007aff;
-  --face-round: #a2845e;
-  --face-square: #30b0c7;
-  --face-heart: #ff2d55;
-  --face-diamond: #34c759;
-  --radius: 0.625rem;
-  /* Cards lift off the gray ground: a tight contact shadow plus a soft ambient one. */
-  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.05), 0 6px 20px -6px rgb(0 0 0 / 0.1);
-  --sidebar: rgb(246 246 249 / 0.72);
-  --sidebar-foreground: #1d1d1f;
-  --sidebar-primary: #5856d6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #5856d6;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(60 60 67 / 0.13);
-  --sidebar-ring: rgb(88 86 214 / 0.45);
-  --series-1: #5856d6;
-  --chart-grid: rgb(60 60 67 / 0.1);
+  --popover-foreground: #111a28;
+  --primary: #0f1b2d;
+  --primary-foreground: #f3f1ea;
+  --secondary: #e4e7ee;
+  --secondary-foreground: #111a28;
+  --muted: #ecebe6;
+  --muted-foreground: #545e6e;
+  --accent: rgb(15 27 45 / 0.05);
+  --accent-foreground: #0f1b2d;
+  --destructive: #b3261e;
+  --border: #d9dbe0;
+  --input: #c9cdd4;
+  --ring: rgb(31 51 84 / 0.5);
+  /* Brass: today's bar, the date dot, filled stars. */
+  --highlight: #94701f;
+  /* Attention badges (Hidden, Disabled) and the storage warning: amber. */
+  --highlight-soft: #fbf2de;
+  --highlight-ink: #5c3b00;
+  --warn: #b26a00;
+  --warn-soft: #fbf2de;
+  --warn-line: #e9cf98;
+  --warn-ink: #5c3b00;
+  --success: #2f8a4e;
+  /* Face shapes keep one hue each, toned to sit with navy and brass. */
+  --face-oval: #2f6fc0;
+  --face-round: #9a7650;
+  --face-square: #1f8796;
+  --face-heart: #c23d5c;
+  --face-diamond: #3f8f4e;
+  /* The lit well behind haircut thumbnails, as in the app. */
+  --well: #e8e6df;
+  --well-lamp: #f7f6f2;
+  --radius: 0.5rem;
+  --card-shadow: 0 1px 2px rgb(15 27 45 / 0.04);
+  --sidebar: #0f1b2d;
+  --sidebar-foreground: #f3f1ea;
+  --sidebar-muted: #a7b0c0;
+  --sidebar-primary: #d4af5a;
+  --sidebar-primary-foreground: #0f1b2d;
+  --sidebar-accent: #e8c887;
+  --sidebar-accent-foreground: #0f1b2d;
+  --sidebar-border: #0f1b2d;
+  --sidebar-ring: #e8c887;
+  --series-1: #1f3354;
+  --chart-grid: #e6e4de;
 }
 
 .dark {
-  --background: #000000;
-  --foreground: #f5f5f7;
-  --card: #1c1c1e;
-  --card-foreground: #f5f5f7;
-  --popover: #2c2c2e;
-  --popover-foreground: #f5f5f7;
-  --primary: #5e5ce6;
-  --primary-foreground: #ffffff;
-  --secondary: rgb(118 118 128 / 0.24);
-  --secondary-foreground: #f5f5f7;
-  --muted: rgb(118 118 128 / 0.18);
-  --muted-foreground: #98989d;
-  --accent: rgb(94 92 230 / 0.22);
-  --accent-foreground: #a5a4f5;
-  --destructive: #ff453a;
-  --border: rgb(84 84 88 / 0.6);
-  --input: rgb(84 84 88 / 0.65);
-  --ring: rgb(94 92 230 / 0.6);
-  --highlight: #ff9f0a;
-  --highlight-soft: rgb(255 159 10 / 0.2);
-  --highlight-ink: #ffb340;
-  --success: #30d158;
-  --face-oval: #0a84ff;
-  --face-round: #ac8e68;
-  --face-square: #40c8e0;
-  --face-heart: #ff375f;
-  --face-diamond: #30d158;
-  /* On black, lift comes from the lighter card itself; the shadow only darkens the edge a touch. */
-  --card-shadow: 0 1px 2px rgb(0 0 0 / 0.4);
-  --sidebar: rgb(28 28 30 / 0.72);
-  --sidebar-foreground: #f5f5f7;
-  --sidebar-primary: #5e5ce6;
-  --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #5e5ce6;
-  --sidebar-accent-foreground: #ffffff;
-  --sidebar-border: rgb(84 84 88 / 0.6);
-  --sidebar-ring: rgb(94 92 230 / 0.6);
-  --series-1: #5e5ce6;
-  --chart-grid: rgb(84 84 88 / 0.45);
+  --background: #0a101b;
+  --foreground: #e9ecf2;
+  --card: #121b2b;
+  --card-foreground: #e9ecf2;
+  --popover: #1b2638;
+  --popover-foreground: #e9ecf2;
+  --primary: #e8c887;
+  --primary-foreground: #0f1b2d;
+  --secondary: #1b2638;
+  --secondary-foreground: #e9ecf2;
+  --muted: #1b2638;
+  --muted-foreground: #a3acbb;
+  --accent: rgb(232 200 135 / 0.08);
+  --accent-foreground: #e8c887;
+  --destructive: #f2b8b5;
+  --border: #2a3549;
+  --input: #3a4c6e;
+  --ring: rgb(232 200 135 / 0.55);
+  --highlight: #e8c887;
+  --highlight-soft: #2a2010;
+  --highlight-ink: #f3d39a;
+  --warn: #f0b54d;
+  --warn-soft: #2a2010;
+  --warn-line: #5a4520;
+  --warn-ink: #f3d39a;
+  --success: #6cc07b;
+  --face-oval: #5b9be6;
+  --face-round: #bc9a74;
+  --face-square: #4fb8c6;
+  --face-heart: #eb7690;
+  --face-diamond: #6cc07b;
+  --well: #1b2638;
+  --well-lamp: #4a525e;
+  --card-shadow: none;
+  --sidebar: #0f1b2d;
+  --sidebar-foreground: #f3f1ea;
+  --sidebar-muted: #b4bdcc;
+  --sidebar-primary: #d4af5a;
+  --sidebar-primary-foreground: #0f1b2d;
+  --sidebar-accent: #e8c887;
+  --sidebar-accent-foreground: #0f1b2d;
+  --sidebar-border: #2a3549;
+  --sidebar-ring: #e8c887;
+  --series-1: #8ea4cc;
+  --chart-grid: #1c2738;
+}
+
+/* The app's barber-pole stripe on navy: gold, cream and navy bands between brass edges. */
+@utility pole-stripe {
+  height: 6px;
+  background: repeating-linear-gradient(
+    135deg,
+    var(--brand-gold) 0 6px,
+    var(--brand-cream) 6px 12px,
+    var(--brand-navy) 12px 18px
+  );
+  box-shadow:
+    inset 0 1px 0 #e8c887,
+    inset 0 -1px 0 #e8c887;
+}
+
+/* The lit well a haircut thumbnail sits in, lamp just above the middle like over a barber's chair. */
+@utility thumb-well {
+  background: radial-gradient(circle at 50% 40%, var(--well-lamp) 0%, var(--well) 75%);
 }
 
 @layer base {
@@ -151,7 +199,6 @@
   }
   body {
     @apply bg-background text-foreground;
-    letter-spacing: -0.006em;
     -webkit-font-smoothing: antialiased;
   }
   html {
@@ -161,7 +208,7 @@
     caret-color: var(--primary);
   }
   ::selection {
-    background: color-mix(in oklch, var(--primary) 22%, transparent);
+    background: color-mix(in oklch, var(--highlight) 28%, transparent);
   }
   a {
     text-underline-offset: 3px;

@@ -1,14 +1,28 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import localFont from "next/font/local";
 import { ThemeProvider } from "next-themes";
 import { AuthProvider } from "@/components/auth-provider";
 import { Toaster } from "@/components/ui/sonner";
 import "./globals.css";
 
-// Inter stands in for SF Pro where the system face is not available (the font stack lists SF first).
-const inter = Inter({
-  variable: "--font-inter",
-  subsets: ["latin"],
+// The Android app's own font files (res/font), so the dashboard reads like the app.
+const barlow = localFont({
+  variable: "--font-barlow",
+  src: [
+    { path: "./fonts/barlow_regular.ttf", weight: "400", style: "normal" },
+    { path: "./fonts/barlow_medium.ttf", weight: "500", style: "normal" },
+    { path: "./fonts/barlow_semibold.ttf", weight: "600", style: "normal" },
+    { path: "./fonts/barlow_bold.ttf", weight: "700", style: "normal" },
+  ],
+});
+
+// Signage: page titles, card titles and big figures.
+const barlowCondensed = localFont({
+  variable: "--font-barlow-condensed",
+  src: [
+    { path: "./fonts/barlow_condensed_semibold.ttf", weight: "600", style: "normal" },
+    { path: "./fonts/barlow_condensed_bold.ttf", weight: "700", style: "normal" },
+  ],
 });
 
 export const metadata: Metadata = {
@@ -19,7 +33,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: LayoutProps<"/">) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${inter.variable} h-full antialiased`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${barlow.variable} ${barlowCondensed.variable} h-full antialiased`}
+    >
       <body className="min-h-full">
         <ThemeProvider attribute="class" defaultTheme="system" enableSystem disableTransitionOnChange>
           <AuthProvider>{children}</AuthProvider>
