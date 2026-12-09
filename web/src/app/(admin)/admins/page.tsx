@@ -1,12 +1,13 @@
 "use client";
 
-import { collection, doc, onSnapshot, orderBy, query, type Timestamp } from "firebase/firestore";
+import { collection, doc, onSnapshot, orderBy, query, where, type QueryConstraint, type Timestamp } from "firebase/firestore";
 import { UserMinus, UserPlus } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { toast } from "sonner";
 import { PageHeader } from "@/components/admin-shell";
 import { useAuth } from "@/components/auth-provider";
 import { ConfirmDialog } from "@/components/common";
+import { OptionSelect } from "@/components/filter-select";
 import { Badge } from "@/components/ui/badge";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from "@/components/ui/card";
@@ -16,6 +17,7 @@ import { api, errorMessage } from "@/lib/admin-api";
 import { db } from "@/lib/firebase";
 import { formatDateTime } from "@/lib/format";
 import { usePagedQuery } from "@/lib/paged";
+import { cn } from "@/lib/utils";
 
 type AdminMember = { email: string; grantedAt?: Timestamp; grantedBy?: string };
 type AuditEntry = {
@@ -45,6 +47,20 @@ const ACTION_LABELS: Record<string, string> = {
   "stats.backfill": "Recalculated stats",
 };
 
+/** Kinds of change the log can be narrowed to, keyed by the action's prefix ("user.disable" is under "user"). */
+const ACTION_GROUPS: Record<string, string> = {
+  ALL: "All changes",
+  admin: "Admin access",
+  user: "User accounts",
+  haircut: "Styles",
+  feedback: "Reviews",
+  stats: "Stats",
+};
+
+function actionsIn(group: string) {
+  return Object.keys(ACTION_LABELS).filter((action) => action.startsWith(`${group}.`));
+}
+
 function describeTarget(entry: AuditEntry): string {
   const t = entry.target ?? {};
   return String(t.name ?? t.email ?? t.haircutId ?? t.uid ?? "");
@@ -62,8 +78,36 @@ export default function AdminsPage() {
     [],
   );
 
-  const logQuery = useMemo(() => query(collection(db, "auditLogs"), orderBy("at", "desc")), []);
-  const { rows: log, hasMore, loadMore, reload: reloadLog } = usePagedQuery<AuditEntry>(logQuery, 30);
+  const [actorChoice, setActorChoice] = useState("ALL");
+  const [group, setGroup] = useState("ALL");
+  // Back to everyone if the chosen admin is removed while selected.
+  const actor = actorChoice in members ? actorChoice : "ALL";
+  const actorOptions = useMemo(
+    () => ({
+      ALL: "All admins",
+      ...Object.fromEntries(
+        Object.entries(members).map(([uid, member]) => [uid, uid === user?.uid ? `${member.email} (you)` : member.email]),
+      ),
+    }),
+    [members, user?.uid],
+  );
+  const filtering = actor !== "ALL" || group !== "ALL";
+
+  // Each filter combination has an index in firestore.indexes.json (actorUid / action, then at).
+  const logQuery = useMemo(() => {
+    const filters: QueryConstraint[] = [];
+    if (actor !== "ALL") filters.push(where("actorUid", "==", actor));
+    if (group !== "ALL") filters.push(where("action", "in", actionsIn(group)));
+    return query(collection(db, "auditLogs"), ...filters, orderBy("at", "desc"));
+  }, [actor, group]);
+  const {
+    rows: log,
+    hasMore,
+    loading: logLoading,
+    loadingMore,
+    loadMore,
+    reload: reloadLog,
+  } = usePagedQuery<AuditEntry>(logQuery, 30);
 
   const grant = async (event: React.FormEvent) => {
     event.preventDefault();
@@ -127,8 +171,12 @@ export default function AdminsPage() {
         </Card>
 
         <Card className="py-0">
-          <CardHeader className="pt-4">
+          <CardHeader className="flex flex-wrap items-center justify-between gap-3 pt-4">
             <CardTitle>Audit log</CardTitle>
+            <div className="flex flex-wrap gap-2">
+              <OptionSelect ariaLabel="Filter by admin" className="w-52" value={actor} onChange={setActorChoice} options={actorOptions} />
+              <OptionSelect ariaLabel="Filter by kind of change" className="w-40" value={group} onChange={setGroup} options={ACTION_GROUPS} />
+            </div>
           </CardHeader>
           <Table>
             <TableHeader>
@@ -138,11 +186,11 @@ export default function AdminsPage() {
                 <TableHead>What</TableHead>
               </TableRow>
             </TableHeader>
-            <TableBody>
+            <TableBody aria-busy={logLoading} className={cn("transition-opacity", logLoading && "opacity-50")}>
               {log.length === 0 && (
                 <TableRow>
                   <TableCell colSpan={3} className="py-8 text-center text-muted-foreground">
-                    Nothing logged yet.
+                    {logLoading ? "Loading…" : filtering ? "No changes match these filters." : "Nothing logged yet."}
                   </TableCell>
                 </TableRow>
               )}
@@ -160,8 +208,8 @@ export default function AdminsPage() {
           </Table>
           {hasMore && (
             <div className="flex justify-center pb-4">
-              <Button variant="outline" size="sm" onClick={loadMore}>
-                Load more
+              <Button variant="outline" size="sm" disabled={loadingMore} onClick={loadMore}>
+                {loadingMore ? "Loading…" : "Load more"}
               </Button>
             </div>
           )}
