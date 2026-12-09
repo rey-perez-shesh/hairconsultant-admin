@@ -17,7 +17,7 @@ import {
 import Link from "next/link";
 import { usePathname, useRouter } from "next/navigation";
 import { useTheme } from "next-themes";
-import { useEffect, useState, useSyncExternalStore } from "react";
+import { useEffect, useLayoutEffect, useRef, useState, useSyncExternalStore } from "react";
 import { toast } from "sonner";
 import { useAuth } from "@/components/auth-provider";
 import { Button } from "@/components/ui/button";
@@ -119,6 +119,34 @@ function NoAccess() {
   );
 }
 
+/**
+ * Fades each page in, rising a few pixels, whenever the address changes; the sidebar stays put.
+ * Runs before the new page is painted, so it never shows for a frame first. Reduced motion keeps
+ * the fade and drops the rise, as everywhere else.
+ */
+function PageTransition({ children }: { children: React.ReactNode }) {
+  const pathname = usePathname();
+  const ref = useRef<HTMLDivElement>(null);
+
+  useLayoutEffect(() => {
+    const page = ref.current;
+    if (!page || typeof page.animate !== "function") return;
+    const still = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    const animation = page.animate(
+      still
+        ? [{ opacity: 0 }, { opacity: 1 }]
+        : [
+            { opacity: 0, transform: "translateY(6px)" },
+            { opacity: 1, transform: "none" },
+          ],
+      { duration: 260, easing: "cubic-bezier(0.23, 1, 0.32, 1)" },
+    );
+    return () => animation.cancel();
+  }, [pathname]);
+
+  return <div ref={ref}>{children}</div>;
+}
+
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const { user, isAdmin, loading } = useAuth();
   const pathname = usePathname();
@@ -216,7 +244,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
 
       <main className="min-w-0 px-4 py-6 md:px-8 md:py-8 xl:px-10">
         <StorageStatus />
-        {children}
+        <PageTransition>{children}</PageTransition>
       </main>
     </div>
   );
