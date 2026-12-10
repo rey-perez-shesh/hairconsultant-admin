@@ -4,10 +4,24 @@ import { defineSecret } from "firebase-functions/params";
 import { logger } from "firebase-functions/v2";
 import { onRequest } from "firebase-functions/v2/https";
 import { db } from "./common.js";
+import {
+  expressBody,
+  expressModels,
+  expressUrl,
+  FALLBACK_RESERVE_MS,
+  firstExpressSuccess,
+  isExpressKey,
+  retryPlan,
+} from "./geminiExpress.js";
 import { dayKey } from "./statsModel.js";
 
 /** Set with: firebase functions:secrets:set GEMINI_API_KEY */
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
+/**
+ * The key from Google Cloud's express mode (see geminiExpress.ts). Set with:
+ * firebase functions:secrets:set VERTEX_EXPRESS_API_KEY. Setting it to "off" turns express mode off.
+ */
+const expressApiKey = defineSecret("VERTEX_EXPRESS_API_KEY");
 
 /**
  * Only the calls the Android app makes are forwarded (see GeminiEndpoint.kt in the app). The chat's
@@ -46,13 +60,85 @@ async function recordUsage(model: string, now: number): Promise<void> {
   ]);
 }
 
+interface Reply {
+  status: number;
+  type: string;
+  body: Buffer;
+}
+
+const succeeded = (reply: Reply) => reply.status >= 200 && reply.status < 300;
+
+async function post(
+  url: string,
+  key: string,
+  body: Uint8Array<ArrayBuffer> | string,
+  timeoutMs: number,
+): Promise<Reply> {
+  const upstream = await fetch(url, {
+    method: "POST",
+    headers: { "content-type": "application/json", "x-goog-api-key": key },
+    body,
+    signal: AbortSignal.timeout(timeoutMs),
+  });
+  return {
+    status: upstream.status,
+    type: upstream.headers.get("content-type") ?? "application/json",
+    body: Buffer.from(await upstream.arrayBuffer()),
+  };
+}
+
+/** Google's own reason (credits used up, a quota, a retired model) is what's needed to fix it. */
+function logRefusal(service: string, reply: Reply, model: string, method: string): void {
+  logger.warn(`${service} refused a request`, {
+    status: reply.status,
+    model,
+    method,
+    reply: reply.body.toString("utf8").slice(0, 500),
+  });
+}
+
+/** Express mode's models first where it offers the call (waiting out a busy spell), then the Gemini API key. */
+async function forward(model: string, method: string, rawBody: Buffer): Promise<Reply> {
+  const plan = retryPlan(model);
+  const deadline = Date.now() + plan.deadlineMs;
+  const key = expressApiKey.value();
+  const body = isExpressKey(key) ? expressBody(rawBody, model) : null;
+  let busy: Reply | undefined;
+  if (body !== null) {
+    const express = await firstExpressSuccess(expressModels(model, method), async (expressModel, timeoutMs) => {
+      try {
+        const reply = await post(expressUrl(expressModel), key.trim(), body, timeoutMs);
+        if (!succeeded(reply)) logRefusal("Express mode", reply, expressModel, method);
+        return reply;
+      } catch (error) {
+        logger.warn("Express mode request failed", { model: expressModel, method, error: String(error) });
+        return undefined;
+      }
+    }, plan);
+    if (express.success) return express.success;
+    busy = express.busy;
+  }
+
+  const gemini = await post(
+    `https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}`,
+    geminiApiKey.value(),
+    new Uint8Array(rawBody),
+    Math.max(deadline - Date.now(), FALLBACK_RESERVE_MS),
+  );
+  if (succeeded(gemini)) return gemini;
+  logRefusal("Gemini", gemini, model, method);
+  // When both refuse, a busy express mode ("try again in a minute") tells the user more than the
+  // Gemini API's reason, which is usually that its paid credit ran out.
+  return busy ?? gemini;
+}
+
 /**
- * Forwards the app's Gemini REST calls with the server-held API key, so the key never ships in
- * the APK. Callers must send a Firebase ID token (`Authorization: Bearer <token>`); disabled or
+ * Forwards the app's Gemini REST calls with the server-held API keys, so no key ships in the APK:
+ * express mode's where it offers the call, else (or when it refuses) the Gemini API's. Callers must send a Firebase ID token (`Authorization: Bearer <token>`); disabled or
  * deleted accounts are rejected because the token is checked for revocation.
  */
 export const geminiProxy = onRequest(
-  { secrets: [geminiApiKey], timeoutSeconds: 120, memory: "512MiB", maxInstances: 10 },
+  { secrets: [geminiApiKey, expressApiKey], timeoutSeconds: 150, memory: "512MiB", maxInstances: 10 },
   async (req, res) => {
     if (req.method !== "POST") {
       res.status(405).json({ error: "POST only" });
@@ -85,28 +171,8 @@ export const geminiProxy = onRequest(
 
     const [, model, method] = match;
     try {
-      const [upstream] = await Promise.all([
-        fetch(`https://generativelanguage.googleapis.com/v1beta/models/${model}:${method}`, {
-          method: "POST",
-          headers: { "content-type": "application/json", "x-goog-api-key": geminiApiKey.value() },
-          body: new Uint8Array(req.rawBody),
-        }),
-        recordUsage(model, now),
-      ]);
-      const body = Buffer.from(await upstream.arrayBuffer());
-      if (!upstream.ok) {
-        // Google's own reason (credits used up, a quota, a retired model) is what's needed to fix it.
-        logger.warn("Gemini refused a request", {
-          status: upstream.status,
-          model,
-          method,
-          reply: body.toString("utf8").slice(0, 500),
-        });
-      }
-      res
-        .status(upstream.status)
-        .type(upstream.headers.get("content-type") ?? "application/json")
-        .send(body);
+      const [reply] = await Promise.all([forward(model, method, req.rawBody), recordUsage(model, now)]);
+      res.status(reply.status).type(reply.type).send(reply.body);
     } catch (error) {
       logger.error("Gemini proxy failed", error);
       res.status(502).json({ error: "Gemini request failed" });
