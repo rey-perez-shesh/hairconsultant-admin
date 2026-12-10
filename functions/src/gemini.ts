@@ -9,9 +9,13 @@ import { dayKey } from "./statsModel.js";
 /** Set with: firebase functions:secrets:set GEMINI_API_KEY */
 const geminiApiKey = defineSecret("GEMINI_API_KEY");
 
-/** Only the calls the Android app makes are forwarded (see GeminiEndpoint.kt in the app). */
+/**
+ * Only the calls the Android app makes are forwarded (see GeminiEndpoint.kt in the app). The chat's
+ * knowledge search embeds with gemini-embedding-001, all passages in one batchEmbedContents call;
+ * text-embedding-004 (shut down by Google in January 2026) stays listed for app versions that still ask for it.
+ */
 const ALLOWED_PATH =
-  /^\/v1beta\/models\/(gemini-2\.5-flash|gemini-2\.5-flash-image|gemini-3\.1-flash-image|text-embedding-004):(generateContent|embedContent)$/;
+  /^\/v1beta\/models\/(gemini-2\.5-flash|gemini-2\.5-flash-image|gemini-3\.1-flash-image|gemini-embedding-001|text-embedding-004):(generateContent|embedContent|batchEmbedContents)$/;
 
 const PER_MINUTE_LIMIT = 30;
 const PER_DAY_LIMIT = 500;
@@ -89,10 +93,20 @@ export const geminiProxy = onRequest(
         }),
         recordUsage(model, now),
       ]);
+      const body = Buffer.from(await upstream.arrayBuffer());
+      if (!upstream.ok) {
+        // Google's own reason (credits used up, a quota, a retired model) is what's needed to fix it.
+        logger.warn("Gemini refused a request", {
+          status: upstream.status,
+          model,
+          method,
+          reply: body.toString("utf8").slice(0, 500),
+        });
+      }
       res
         .status(upstream.status)
         .type(upstream.headers.get("content-type") ?? "application/json")
-        .send(Buffer.from(await upstream.arrayBuffer()));
+        .send(body);
     } catch (error) {
       logger.error("Gemini proxy failed", error);
       res.status(502).json({ error: "Gemini request failed" });
