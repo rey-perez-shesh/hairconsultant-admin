@@ -45,8 +45,16 @@ export interface RetryPlan {
 /** Chat gets three rounds and answers within 25 seconds: the app waits 30. */
 export const CHAT_RETRY: RetryPlan = { waitsMs: [2_000, 5_000], budgetMs: 15_000, deadlineMs: 25_000 };
 
-/** A preview gets four rounds and answers within 110 seconds: the app waits 120 for a picture. */
-export const IMAGE_RETRY: RetryPlan = { waitsMs: [3_000, 6_000, 10_000], budgetMs: 45_000, deadlineMs: 110_000 };
+/**
+ * A preview keeps trying for about 85 seconds (up to ten rounds, then every 10 seconds once the
+ * first short waits are spent) and answers within 110 seconds: the app waits 120 for a picture.
+ * The last try still gets over 20 seconds, as long as a picture usually takes.
+ */
+export const IMAGE_RETRY: RetryPlan = {
+  waitsMs: [3_000, 5_000, 8_000, 10_000, 10_000, 10_000, 10_000, 10_000, 10_000],
+  budgetMs: 85_000,
+  deadlineMs: 110_000,
+};
 
 /** Kept back from the deadline for the Gemini API fallback, which answers in well under a second. */
 export const FALLBACK_RESERVE_MS = 3_000;

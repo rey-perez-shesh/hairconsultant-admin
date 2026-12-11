@@ -72,12 +72,22 @@ describe("firstExpressSuccess", () => {
     expect(run.calls).toHaveLength(6);
   });
 
-  it("gives a preview four rounds on both image models", async () => {
-    const run = scripted([429, 429, 429, 429, 429, 429, 429, 200]);
+  it("gives a preview up to ten rounds on both image models", async () => {
+    const run = scripted([...Array<number>(19).fill(429), 200]);
     const result = await firstExpressSuccess(IMAGE, run.send, IMAGE_RETRY, run.clock);
     expect(result.success?.model).toBe("gemini-3-pro-image");
-    expect(run.waits).toEqual([3_000, 6_000, 10_000]);
-    expect(run.calls).toEqual([...IMAGE, ...IMAGE, ...IMAGE, ...IMAGE]);
+    expect(run.waits).toEqual([3_000, 5_000, 8_000, 10_000, 10_000, 10_000, 10_000, 10_000, 10_000]);
+    expect(run.calls).toHaveLength(20);
+    // The last round starts 85 s in, leaving its picture 22 s before the deadline.
+    expect(run.timeouts.at(-2)).toBe(22_000);
+  });
+
+  it("stops trying a busy preview within 90 seconds", async () => {
+    const run = scripted(Array<number>(40).fill(429));
+    const result = await firstExpressSuccess(IMAGE, run.send, IMAGE_RETRY, run.clock);
+    expect(result.busy?.status).toBe(429);
+    expect(run.calls).toHaveLength(20);
+    expect(run.clock.now()).toBeLessThanOrEqual(90_000);
   });
 
   it("doesn't start a wait that would run past the time budget", async () => {
